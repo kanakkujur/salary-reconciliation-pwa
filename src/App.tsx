@@ -76,10 +76,28 @@ export default function Home() {
   useEffect(() => { navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`); const h=(e:any)=>{e.preventDefault();setInstall(e)}; window.addEventListener("beforeinstallprompt",h); return()=>window.removeEventListener("beforeinstallprompt",h); }, []);
   const sources = useMemo(() => result ? [["Form 16 Part A",result.partA],["Form 16 Part B",result.partB],["AIS section 192",result.ais],["TIS salary",result.tis],["Payslips",result.payslips]] as [string,number|undefined][] : [], [result]);
   const max = Math.max(1, ...sources.map(x => x[1] || 0));
+  const addFiles = (selected: FileList | null) => {
+    const incoming = Array.from(selected || []);
+    setFiles(current => {
+      const unique = new Map(
+        [...current, ...incoming].map(file => [
+          `${file.name}:${file.size}:${file.lastModified}`,
+          file,
+        ]),
+      );
+      return Array.from(unique.values());
+    });
+  };
+  const removeFile = (file: File) => setFiles(current =>
+    current.filter(item =>
+      `${item.name}:${item.size}:${item.lastModified}` !==
+      `${file.name}:${file.size}:${file.lastModified}`,
+    ),
+  );
   const run = async () => { setBusy(true); setResult(await analyze(files,password)); setBusy(false); };
   return <main>
     <header><div><span className="eyebrow">Private · on-device</span><h1>Salary reconciliation</h1><p>Compare Form 16, AIS/TIS and payslips without uploading your documents.</p></div>{install && <button className="install" onClick={()=>install.prompt()}>Install app</button>}</header>
-    {!result ? <section className="upload card"><h2>Select tax documents</h2><label className="drop"><input type="file" accept="application/pdf" multiple onChange={e=>setFiles(Array.from(e.target.files||[]))}/><b>Choose PDF files</b><span>Form 16, AIS/TIS and FY 2025-26 payslips</span></label><div className="filecount">{files.length ? `${files.length} files selected` : "No files selected"}</div><label>AIS/TIS password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Required only for protected PDFs"/></label><button className="primary" disabled={!files.length||busy} onClick={run}>{busy?"Analyzing on device…":"Analyze documents"}</button><small>Files and extracted values remain in this browser tab.</small></section> : <>
+    {!result ? <section className="upload card"><h2>Select tax documents</h2><label className="drop"><input type="file" accept="application/pdf" multiple onChange={e=>{addFiles(e.target.files);e.currentTarget.value="";}}/><b>{files.length ? "Add more PDF files" : "Choose PDF files"}</b><span>Form 16, AIS/TIS and FY 2025-26 payslips</span></label><div className="filecount">{files.length ? `${files.length} files selected` : "No files selected"}</div>{files.length > 0 && <div className="filelist">{files.map(file=><div className="fileitem" key={`${file.name}:${file.size}:${file.lastModified}`}><span title={file.name}>{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} onClick={()=>removeFile(file)}>Remove</button></div>)}</div>}<label>AIS/TIS password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Required only for protected PDFs"/></label><button className="primary" disabled={!files.length||busy} onClick={run}>{busy?"Analyzing on device…":"Analyze documents"}</button><small>Files and extracted values remain in this browser tab.</small></section> : <>
       <div className="actions"><button onClick={()=>setResult(undefined)}>← Start over</button></div>
       {result.errors.map(x=><div className="warning" key={x}>{x}</div>)}
       <section className="metrics"><article><span>Reference salary</span><b>{money(result.reference)}</b></article><article className={result.partB!==result.reference?"bad":""}><span>Form 16 Part B</span><b>{money(result.partB)}</b></article><article><span>Payslip total</span><b>{money(result.payslips)}</b></article><article><span>TDS deducted</span><b>{money(mode([result.aisTds,result.formTds,result.payslipTds]))}</b></article></section>
