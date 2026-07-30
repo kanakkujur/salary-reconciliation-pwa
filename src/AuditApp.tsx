@@ -220,11 +220,14 @@ async function analyze(files: File[], password: string): Promise<AuditResult> {
     } else if (/Payslip\s+for\s+the\s+month\s+of/i.test(text)) {
       result.documents.payslip.push(file.name);
       const { month, salary, tds } = parsePayslip(text);
-      if (salary != null) payslipSalary.push(salary);
-      if (tds != null) payslipTds.push(tds);
       if (month) {
         const item = byMonth.get(month);
-        if (item) { item.payslip = salary; item.payslipTds = tds; }
+        if (item) {
+          item.payslip = salary;
+          item.payslipTds = tds;
+          if (salary != null) payslipSalary.push(salary);
+          if (tds != null) payslipTds.push(tds);
+        }
       }
     } else {
       result.errors.push(`${file.name} was read but its document type was not recognized.`);
@@ -309,6 +312,12 @@ export default function AuditApp() {
   const tabs: [Tab, string][] = [["overview","Overview"],["salary","Salary"],["tds","TDS"],["deductions","Deductions"],["income","AIS income"],["tax","Tax computation"],["documents","Documents"]];
   const severe = result.findings.filter(finding => finding.status === "warning").length;
   const missing = result.findings.filter(finding => finding.status === "missing").length;
+  const salaryReference = result.aisSalary ?? result.tisSalary ?? result.payslipSalary;
+  const salaryGap = f.salary17_1 != null && salaryReference != null ? Math.abs(f.salary17_1 - salaryReference) : undefined;
+  const payslipReference = result.aisSalary ?? result.tisSalary;
+  const payslipGap = result.payslipSalary != null && payslipReference != null ? Math.abs(result.payslipSalary - payslipReference) : undefined;
+  const tdsValues = [f.partATds, result.aisTds, result.payslipTds].filter((value): value is number => value != null);
+  const tdsGap = tdsValues.length >= 2 ? Math.max(...tdsValues) - Math.min(...tdsValues) : undefined;
   return <main className="audit-shell">
     <header className="result-header"><div><span className="eyebrow">FY 2025-26 · AY 2026-27</span><h1>Tax audit report</h1><p>Automated document reconciliation. Review warnings and missing coverage before filing.</p></div><div className={`score ${score >= 80 ? "good" : score >= 50 ? "medium" : "low"}`}><b>{score}</b><span>audit score</span></div></header>
     <div className="result-actions"><button onClick={() => setResult(undefined)}>← New audit</button><span>{severe} warnings · {missing} incomplete checks</span></div>
@@ -316,7 +325,15 @@ export default function AuditApp() {
     <nav className="audit-tabs" aria-label="Audit sections">{tabs.map(([key, label]) => <button className={tab === key ? "active" : ""} onClick={() => setTab(key)} key={key}>{label}</button>)}</nav>
 
     {tab === "overview" && <>
-      <section className="summary-grid"><article><span>Supported salary</span><b>{money(mode([f.salary17_1,result.aisSalary,result.tisSalary,result.payslipSalary]))}</b></article><article><span>Form 16 taxable income</span><b>{money(f.taxableIncome)}</b></article><article><span>Form 16 TDS</span><b>{money(f.partATds)}</b></article><article><span>Other AIS/TIS signals</span><b>{money(sum(result.categories.map(category => category.tis ?? category.ais)))}</b></article></section>
+      <section className="summary-grid">
+        <article><span>Supported salary</span><b>{money(mode([f.salary17_1,result.aisSalary,result.tisSalary,result.payslipSalary]))}</b></article>
+        <article className={salaryGap != null && salaryGap > 10 ? "gap-alert" : "gap-ok"}><span>Form 16 vs AIS/TIS gap</span><b>{money(salaryGap)}</b><small>{salaryGap == null ? "Needs both sources" : salaryGap > 10 ? "Review discrepancy" : "Matched"}</small></article>
+        <article className={payslipGap != null && payslipGap > 10 ? "gap-alert" : "gap-ok"}><span>Payslips vs AIS/TIS gap</span><b>{money(payslipGap)}</b><small>{payslipGap == null ? "Needs both sources" : payslipGap > 10 ? "Review discrepancy" : "Matched"}</small></article>
+        <article className={tdsGap != null && tdsGap > 10 ? "gap-alert" : "gap-ok"}><span>TDS source gap</span><b>{money(tdsGap)}</b><small>{tdsGap == null ? "Needs two sources" : tdsGap > 10 ? "Review discrepancy" : "Matched"}</small></article>
+        <article><span>Form 16 taxable income</span><b>{money(f.taxableIncome)}</b></article>
+        <article><span>Form 16 TDS</span><b>{money(f.partATds)}</b></article>
+        <article><span>Other AIS/TIS signals</span><b>{money(sum(result.categories.map(category => category.tis ?? category.ais)))}</b></article>
+      </section>
       <section className="card"><div className="section-title"><div><span className="eyebrow">Priority review</span><h2>Audit findings</h2></div></div><div className="finding-list">{result.findings.map((finding, index) => <article className={`finding ${finding.status}`} key={`${finding.title}-${index}`}><StatusPill status={finding.status} /><div><span>{finding.section}</span><h3>{finding.title}</h3><p>{finding.detail}</p></div></article>)}</div></section>
     </>}
 
