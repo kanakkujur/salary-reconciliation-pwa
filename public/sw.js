@@ -1,4 +1,4 @@
-const CACHE = "salary-audit-v2";
+const CACHE = "salary-audit-v3";
 const ROOT = new URL("./", self.location.href).pathname;
 
 self.addEventListener("install", (event) => {
