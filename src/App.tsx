@@ -39,10 +39,14 @@ async function analyze(files: File[], password: string): Promise<Result> {
     try { text = await pdfText(file, /ais|tis/i.test(file.name) ? password : ""); }
     catch { out.errors.push(`Could not read ${file.name}. Check its PDF password.`); continue; }
     if (/FORM NO\. 16/i.test(text) && /PART B/i.test(text)) {
-      const [a, b = ""] = text.split(/PART B/i, 2);
+      const partBHeading = text.search(/FORM\s+NO\.\s*16\s+PART\s+B/i);
+      const a = partBHeading >= 0 ? text.slice(0, partBHeading) : text;
+      const b = partBHeading >= 0 ? text.slice(partBHeading) : text;
       out.partA = first(a, [/Total\s+\(Rs\.\)\s+([\d,]+(?:\.\d{2})?)\s+[\d,]+(?:\.\d{2})?\s+[\d,]+(?:\.\d{2})?/i]);
       out.formTds = first(a, [/Total\s+\(Rs\.\)\s+[\d,]+(?:\.\d{2})?\s+([\d,]+(?:\.\d{2})?)/i]);
-      out.partB = first(b, [/Salary as per provisions contained in section 17\(1\)\s+([\d,]+(?:\.\d{2})?)/i]);
+      out.partB = first(b, [
+        /Salary\s+as\s+per\s+provisions\s+contained\s+in\s+section\s+17\s*\(\s*1\s*\)\D{0,30}([\d,]+(?:\.\d{2})?)/i,
+      ]);
     } else if (/Annual Information Statement/i.test(text)) {
       const salary = text.split(/\n?Dividend/i, 1)[0];
       out.ais = first(salary, [/TDS-192\s+Salary received \(Section 192\).*?\)\s+\d+\s+([\d,]+)/i]);
