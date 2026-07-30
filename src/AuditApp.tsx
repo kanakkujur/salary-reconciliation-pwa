@@ -152,6 +152,19 @@ export function categoryValue(text: string, label: RegExp) {
   ]);
 }
 
+export function parsePayslip(text: string) {
+  const monthMatch = text.match(/Payslip\s+for\s+the\s+month\s+of\s+([A-Za-z]+)\s+(\d{4})/i);
+  const salary = first(text, [
+    /Total\s+Earnings:INR\.\s*([\d,]+(?:\.\d{2})?)/i,
+    /Total\s+Earnings:INR\.[^\n]*\n\s*([\d,]+(?:\.\d{2})?)/i,
+  ]);
+  const tds = first(text, [/INCOME\s+TAX\s+([\d,]+(?:\.\d{2})?)/i]);
+  const month = monthMatch
+    ? new Date(`${monthMatch[1]} 1, ${monthMatch[2]}`).toLocaleString("en", { month: "short", year: "numeric" })
+    : undefined;
+  return { month, salary, tds };
+}
+
 function makeFinding(status: AuditStatus, section: string, title: string, detail: string): Finding {
   return { status, section, title, detail };
 }
@@ -206,14 +219,11 @@ async function analyze(files: File[], password: string): Promise<AuditResult> {
       result.categories = result.categories.map((category, index) => ({ ...category, tis: categoryValue(text, categoryDefs[index][2]) }));
     } else if (/Payslip\s+for\s+the\s+month\s+of/i.test(text)) {
       result.documents.payslip.push(file.name);
-      const monthMatch = text.match(/Payslip\s+for\s+the\s+month\s+of\s+([A-Za-z]+)\s+(\d{4})/i);
-      const salary = first(text, [/Total\s+Earnings:INR\.\s*([\d,]+(?:\.\d{2})?)/i]);
-      const tds = first(text, [/INCOME\s+TAX\s+([\d,]+(?:\.\d{2})?)/i]);
+      const { month, salary, tds } = parsePayslip(text);
       if (salary != null) payslipSalary.push(salary);
       if (tds != null) payslipTds.push(tds);
-      if (monthMatch) {
-        const label = new Date(`${monthMatch[1]} 1, ${monthMatch[2]}`).toLocaleString("en", { month: "short", year: "numeric" });
-        const item = byMonth.get(label);
+      if (month) {
+        const item = byMonth.get(month);
         if (item) { item.payslip = salary; item.payslipTds = tds; }
       }
     } else {

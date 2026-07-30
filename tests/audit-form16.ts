@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { categoryValue, parseForm16 } from "../src/AuditApp";
+import { categoryValue, parseForm16, parsePayslip } from "../src/AuditApp";
 
 const sample = `
 FORM NO. 16 PART B
@@ -49,4 +49,12 @@ assert.equal(parsed.taxableIncome, 2292090);
 assert.equal(parsed.netTaxPayable, 290812);
 assert.equal(categoryValue("1 Dividend 12,345.00 12,345.00", /Dividend/i), 12345);
 assert.equal(categoryValue("2 Interest from savings 8,765.00 8,765.00", /Interest from savings/i), 8765);
-console.log("Form 16 and AIS/TIS audit parser checks passed");
+assert.deepEqual(
+  parsePayslip("Payslip for the month of May 2025\nTotal Earnings:INR. 198,428.00 364,269.00 Total Deductions:INR. 63,281.00\nINCOME TAX 22,640.00"),
+  { month: "May 2025", salary: 198428, tds: 22640 },
+);
+assert.deepEqual(
+  parsePayslip("Payslip for the month of April 2025\nTotal Earnings:INR. Total Deductions:INR.\n165,841.00 165,841.00 26,062.00\nINCOME TAX 15,862.00"),
+  { month: "Apr 2025", salary: 165841, tds: 15862 },
+);
+console.log("Form 16, AIS/TIS, and payslip parser checks passed");
