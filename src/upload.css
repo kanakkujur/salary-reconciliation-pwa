@@ -1,0 +1,31 @@
+.filelist {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.fileitem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fbf9;
+}
+
+.fileitem span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.fileitem button {
+  flex: none;
+  padding: 7px 10px;
+  color: var(--red);
+  background: #fff0ef;
+}
